@@ -37,7 +37,6 @@
       padding-bottom: 50px;
     }
 
-    /* Schneefall Canvas */
     #snow-canvas {
       position: fixed;
       top: 0;
@@ -56,7 +55,6 @@
       padding: 24px 16px;
     }
 
-    /* Header */
     header {
       text-align: center;
       margin-bottom: 28px;
@@ -88,7 +86,6 @@
       line-height: 1.5;
     }
 
-    /* Admin Preview Banner (nur sichtbar mit ?preview=true) */
     #preview-banner {
       display: none;
       background: rgba(229, 185, 99, 0.15);
@@ -101,7 +98,6 @@
       margin-bottom: 20px;
     }
 
-    /* Türchen Grid */
     .grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -136,7 +132,6 @@
       transform: scale(0.96);
     }
 
-    /* Special Türchen (6, 13, 20, 24) - nur Stern & Label, keine eigene Umrandung vorab */
     .door.special::after {
       content: "★";
       position: absolute;
@@ -146,7 +141,6 @@
       color: var(--gold);
     }
 
-    /* Türchen 24 Extra Größe am Ende */
     .door.day-24 {
       grid-column: span 2;
       aspect-ratio: auto;
@@ -154,7 +148,6 @@
       background: linear-gradient(135deg, #1b4431 0%, var(--bg-card) 100%);
     }
 
-    /* Gesperrtes Türchen */
     .door.locked {
       background: var(--bg-card-locked);
       border-color: rgba(255, 255, 255, 0.08);
@@ -162,7 +155,6 @@
       cursor: not-allowed;
     }
 
-    /* Bereits geöffnetes Türchen (exklusive goldene Umrandung) */
     .door.opened {
       background: rgba(229, 185, 99, 0.12);
       border: 1.5px solid var(--gold);
@@ -191,7 +183,6 @@
       font-weight: 600;
     }
 
-    /* Shake Animation für gesperrte Türchen */
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
       25% { transform: translateX(-5px); }
@@ -202,7 +193,6 @@
       animation: shake 0.35s ease;
     }
 
-    /* Toast Benachrichtigung */
     #toast {
       position: fixed;
       bottom: 24px;
@@ -223,7 +213,6 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Modal (Türchen-Inhalt) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -330,7 +319,6 @@
       box-shadow: 0 6px 18px rgba(229, 185, 99, 0.3);
     }
 
-    /* Rubbellos Bereich */
     .scratch-wrapper {
       position: relative;
       width: 100%;
@@ -388,3 +376,482 @@
     <div id="preview-banner">
       🔓 <strong>Vorschau-Modus aktiv:</strong> Du siehst alle 24 Türchen (für sie öffnen sie sich erst am jeweiligen Tag).
     </div>
+
+    <div class="grid" id="calendar-grid"></div>
+  </div>
+
+  <div id="toast">Noch etwas Geduld – dieses Türchen öffnet sich erst am jeweiligen Tag! 🎄</div>
+
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal-card">
+      <button class="close-btn" id="close-modal">&times;</button>
+      <div class="modal-day-badge" id="modal-badge">1. Dezember</div>
+      <h2 class="modal-title" id="modal-title">Titel</h2>
+
+      <img id="modal-image" class="modal-image" src="" alt="Erinnerung" style="display: none;" />
+
+      <p class="modal-text" id="modal-text"></p>
+
+      <div id="scratch-section" style="display: none;">
+        <div class="scratch-hint">✨ Rubbel das goldene Feld mit dem Finger frei!</div>
+        <div class="scratch-wrapper" id="scratch-wrapper">
+          <div class="scratch-reward-text" id="scratch-reward"></div>
+          <canvas id="scratch-canvas"></canvas>
+        </div>
+      </div>
+
+      <audio id="modal-audio" class="modal-audio" controls style="display: none;"></audio>
+
+      <div id="modal-link-wrapper" style="display: none;">
+        <a id="modal-link" class="modal-btn" href="#" target="_blank" rel="noopener">Öffnen</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DOORS_DATA = [
+      {
+        day: 1,
+        title: "Los geht's! 🎄",
+        type: "standard",
+        text: "Guten Morgen nach Malaysia! Ab heute begleite ich dich jeden Tag ein kleines Stück durch den Dezember – egal, in welcher Zeitzone du gerade aufwachst.\n\nDamit sofort ein bisschen Weihnachtsstimmung aufkommt, habe ich unsere Playlist für dich gestartet.",
+        link: { url: "https://open.spotify.com", label: "Weihnachts-Playlist öffnen 🎶" }
+      },
+      {
+        day: 2,
+        title: "Kaffee-Pause auf mich ☕",
+        type: "standard",
+        text: "Falls der Schultag heute anstrengend ist: Gönn dir nachher einen richtig guten Iced Latte oder Matcha auf meinen Nacken! Hab dir gerade eine Kleinigkeit per PayPal geschickt."
+      },
+      {
+        day: 3,
+        title: "Heimkino-Abend 🎬",
+        type: "standard",
+        text: "Gutschein für einen gemeinsamen Weihnachtsfilm-Abend über Teleparty! Such dir einen Film aus – ich besorge hier das Popcorn und wir telefonieren nebenbei."
+      },
+      {
+        day: 4,
+        title: "Kleiner Rückblick 📸",
+        type: "standard",
+        text: "Weißt du noch, wie wir im Sommer genau dort unterwegs waren? Ich freue mich jetzt schon riesig darauf, wenn wir im Januar wieder gemeinsam neue Abenteuer planen."
+      },
+      {
+        day: 5,
+        title: "Duell-Zeit! 🌍",
+        type: "standard",
+        text: "Heute Abend gibt es keine Ausreden: Eine Runde GeoGuessr! Mal schauen, ob du durch deinen Auslandsaufenthalt jetzt unschlagbar geworden bist.",
+        link: { url: "https://www.geoguessr.com", label: "Zu GeoGuessr" }
+      },
+      {
+        day: 6,
+        title: "Nikolaus & 2. Advent 🎅✨",
+        type: "scratch",
+        scratchReward: "Dinner-Date im Januar: Ich koche dein Lieblings-3-Gänge-Menü!",
+        text: "Alles Liebe zum Nikolaus und zum 2. Advent! Da du heute deinen Stiefel nicht vor meine Tür stellen konntest, gibt es hier ein digitales Rubbellos für dich:"
+      },
+      {
+        day: 7,
+        title: "GrabFood-Abend 🍜",
+        type: "standard",
+        text: "Heute bleibt die Küche kalt! Bestell dir heute Abend über Grab genau das, worauf du am meisten Lust hast – geht auf mich."
+      },
+      {
+        day: 8,
+        title: "Kleine Sprachnachricht 🎙️",
+        type: "standard",
+        text: "Heute mal nicht nur zum Lesen, sondern zum Anhören. Ich wünsche dir einen wunderschönen Start in die Woche!"
+      },
+      {
+        day: 9,
+        title: "Winter-Grüße aus der Heimat ❄️",
+        type: "standard",
+        text: "Während du bei 30 Grad schwitzt, frieren wir hier bei grauem Nieselregen. Genieße die Sonne für mich mit!"
+      },
+      {
+        day: 10,
+        title: "Bergfest! 🏔️",
+        type: "standard",
+        text: "10 Türchen sind schon offen – die Zeit bis Januar rennt! Ich bin unglaublich stolz darauf, wie du das alles dort meisterst."
+      },
+      {
+        day: 11,
+        title: "Song des Tages 🎧",
+        type: "standard",
+        text: "Immer wenn ich diesen Song höre, muss ich sofort an dich denken. Perfekt für den Weg zur Schule!",
+        link: { url: "https://open.spotify.com", label: "Song anhören" }
+      },
+      {
+        day: 12,
+        title: "Endspurt in Malaysia 🎒",
+        type: "standard",
+        text: "Bald geht dein großer Reise-Endspurt los! Ich hoffe, du kannst die letzten Tage vor Ort noch in vollen Zügen genießen."
+      },
+      {
+        day: 13,
+        title: "3. Advent Special 🕯️",
+        type: "scratch",
+        scratchReward: "Ein gemeinsamer Ski-Tag im Schwarzwald oder in den Alpen im Januar/Februar! ⛷️",
+        text: "Einen wunderschönen 3. Advent! Bevor du morgen in dein Reise-Abenteuer startest, rubbel dir noch schnell deine Sonntags-Überraschung frei:"
+      },
+      {
+        day: 14,
+        title: "Gute Reise! ✈️",
+        type: "standard",
+        text: "Ab jetzt bist du auf großer Tour! Ich wünsche dir eine geniale Zeit mit ganz vielen unvergesslichen Eindrücken. Genieß jede Minute!"
+      },
+      {
+        day: 15,
+        title: "Reise-Kaffee ☕",
+        type: "standard",
+        text: "Egal, wo du gerade steckst: Der erste Kaffee oder Bubble Tea heute geht auf mich!"
+      },
+      {
+        day: 16,
+        title: "Foto-Challenge 📷",
+        type: "standard",
+        text: "Kleine Aufgabe für zwischendurch (ganz ohne Stress): Schick mir bei Gelegenheit ein Foto vom verrücktesten Essen oder der coolsten Aussicht des Tages!"
+      },
+      {
+        day: 17,
+        title: "Kleiner Gruß zwischendurch 💛",
+        type: "standard",
+        text: "Ich weiß, du hast gerade viel Programm mit den anderen – ich wollte dir nur kurz sagen, wie sehr ich mich auf dich freue!"
+      },
+      {
+        day: 18,
+        title: "Noch 6 Tage... ✨",
+        type: "standard",
+        text: "Wahnsinn, wie schnell der Dezember verfliegt. Mach weiter so viele Fotos – ich will im Januar alles bis ins kleinste Detail hören!"
+      },
+      {
+        day: 19,
+        title: "Snack-Pause 🥟",
+        type: "standard",
+        text: "Falls ihr heute unterwegs einen kleinen Zwischenstopp einlegt: Gönn dir einen Snack deiner Wahl auf meine Rechnung!"
+      },
+      {
+        day: 20,
+        title: "4. Advent Special ✨",
+        type: "scratch",
+        scratchReward: "Ein entspannter Wellness- & Thermen-Tag für uns zwei nach deiner Rückkehr! 🧖‍♀️",
+        text: "Schon der 4. Advent! Nur noch viermal schlafen bis Heiligabend. Hier kommt dein letztes Sonntags-Rubbellos:"
+      },
+      {
+        day: 21,
+        title: "Kurz vor Weihnachten 🌴",
+        type: "standard",
+        text: "Weihnachten unter Palmen statt unterm Tannenbaum – hat definitiv auch was! Ich hoffe, ihr habt eine großartige Zeit."
+      },
+      {
+        day: 22,
+        title: "Countdown läuft ⏳",
+        type: "standard",
+        text: "Noch zwei Türchen bis zum großen Finale! Und in gar nicht mehr so vielen Wochen habe ich dich endlich wieder hier."
+      },
+      {
+        day: 23,
+        title: "Morgen ist es soweit! 🎁",
+        type: "standard",
+        text: "Heute noch einmal schlafen, dann öffnet sich das 24. Türchen. Genieß den Abend in Thailand!"
+      },
+      {
+        day: 24,
+        title: "Frohe Weihnachten, Anni! 🎄❤️",
+        type: "scratch",
+        scratchReward: "1) Ein Sundowner-Dinner oder eine Thai-Massage am Strand in Krabi 🌅\n+ 2) Unser gemeinsames Überraschungs-Wochenende im Januar! 🥂",
+        text: "Frohe Weihnachten nach Thailand! Auch wenn wir heute tausende Kilometer voneinander entfernt sind, bin ich in Gedanken bei dir. Rubbel dein Weihnachtsgeschenk frei:"
+      }
+    ];
+
+    const SHUFFLED_ORDER = [
+      14, 7, 19, 3, 22, 11, 6, 17, 1, 20, 9, 15,
+      4, 23, 12, 8, 18, 2, 13, 10, 21, 5, 16
+    ];
+
+    const SPECIAL_DAYS = [6, 13, 20, 24];
+    const urlParams = new URLSearchParams(window.location.search);
+    const isPreviewMode = urlParams.get('preview') === 'true';
+
+    if (isPreviewMode) {
+      document.getElementById('preview-banner').style.display = 'block';
+    }
+
+    let openedDoors = [];
+    try {
+      openedDoors = JSON.parse(localStorage.getItem('anni_advent_opened') || '[]');
+    } catch (e) {
+      openedDoors = [];
+    }
+
+    function isDoorUnlocked(day) {
+      if (isPreviewMode) return true;
+      const now = new Date();
+      const currentMonth = now.getMonth();
+      const currentDay = now.getDate();
+
+      if (currentMonth === 11) {
+        return currentDay >= day;
+      }
+      if (currentMonth === 0) {
+        return true;
+      }
+      return false;
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    function getOrderedDoors() {
+      const byDay = new Map(DOORS_DATA.map(d => [d.day, d]));
+      const ordered = SHUFFLED_ORDER
+        .map(day => byDay.get(day))
+        .filter(Boolean);
+      const day24 = byDay.get(24);
+      if (day24) ordered.push(day24);
+      return ordered;
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+
+      getOrderedDoors().forEach(door => {
+        const unlocked = isDoorUnlocked(door.day);
+        const isSpecial = SPECIAL_DAYS.includes(door.day) || door.type === 'scratch';
+        const isOpened = openedDoors.includes(door.day);
+
+        const el = document.createElement('div');
+        el.className = 'door';
+        if (isSpecial) el.classList.add('special');
+        if (door.day === 24) el.classList.add('day-24');
+        if (!unlocked) el.classList.add('locked');
+        if (isOpened && unlocked) el.classList.add('opened');
+
+        let labelText = unlocked ? (isOpened ? 'Geöffnet' : 'Öffnen') : 'Gesperrt';
+        if (door.day === 6) labelText = 'Nikolaus';
+        if (door.day === 13) labelText = '3. Advent';
+        if (door.day === 20) labelText = '4. Advent';
+        if (door.day === 24) labelText = 'Heiligabend ✨';
+
+        el.innerHTML = `
+          <div class="door-number">${door.day}</div>
+          <div class="door-label">${labelText}</div>
+        `;
+
+        el.addEventListener('click', () => {
+          if (!unlocked) {
+            el.classList.remove('shake');
+            void el.offsetWidth;
+            el.classList.add('shake');
+            showToast(`Noch etwas Geduld – öffnet sich am ${door.day}. Dezember! 🎄`);
+            return;
+          }
+          openDoorModal(door);
+        });
+
+        grid.appendChild(el);
+      });
+    }
+
+    const modalBackdrop = document.getElementById('modal-backdrop');
+    const closeModalBtn = document.getElementById('close-modal');
+
+    function openDoorModal(door) {
+      if (!openedDoors.includes(door.day)) {
+        openedDoors.push(door.day);
+        try {
+          localStorage.setItem('anni_advent_opened', JSON.stringify(openedDoors));
+        } catch (e) {}
+        renderGrid();
+      }
+
+      document.getElementById('modal-badge').textContent = `${door.day}. Dezember`;
+      document.getElementById('modal-title').textContent = door.title;
+      document.getElementById('modal-text').textContent = door.text;
+
+      const imgEl = document.getElementById('modal-image');
+      if (door.image) {
+        imgEl.src = door.image;
+        imgEl.style.display = 'block';
+      } else {
+        imgEl.style.display = 'none';
+      }
+
+      const audioEl = document.getElementById('modal-audio');
+      if (door.audio) {
+        audioEl.src = door.audio;
+        audioEl.style.display = 'block';
+      } else {
+        audioEl.pause();
+        audioEl.style.display = 'none';
+      }
+
+      const linkWrapper = document.getElementById('modal-link-wrapper');
+      const linkEl = document.getElementById('modal-link');
+      if (door.link && door.link.url) {
+        linkEl.href = door.link.url;
+        linkEl.textContent = door.link.label || 'Öffnen';
+        linkWrapper.style.display = 'block';
+      } else {
+        linkWrapper.style.display = 'none';
+      }
+
+      const scratchSection = document.getElementById('scratch-section');
+      if (door.type === 'scratch') {
+        scratchSection.style.display = 'block';
+        document.getElementById('scratch-reward').textContent = door.scratchReward || '';
+        modalBackdrop.classList.add('active');
+        setTimeout(() => initScratchCard(door.day === 24), 50);
+      } else {
+        scratchSection.style.display = 'none';
+        modalBackdrop.classList.add('active');
+        if (door.day === 24) triggerConfetti();
+      }
+    }
+
+    function closeModal() {
+      modalBackdrop.classList.remove('active');
+      document.getElementById('modal-audio').pause();
+    }
+
+    closeModalBtn.addEventListener('click', closeModal);
+    modalBackdrop.addEventListener('click', (e) => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+
+    function initScratchCard(isFinale) {
+      const wrapper = document.getElementById('scratch-wrapper');
+      const canvas = document.getElementById('scratch-canvas');
+      const ctx = canvas.getContext('2d');
+
+      canvas.width = wrapper.offsetWidth;
+      canvas.height = wrapper.offsetHeight;
+
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, '#e5b963');
+      grad.addColorStop(0.5, '#f6d893');
+      grad.addColorStop(1, '#c4963e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#0b2218';
+      ctx.font = 'bold 16px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✨ Hier freirubbeln ✨', canvas.width / 2, canvas.height / 2);
+
+      let isDrawing = false;
+      let revealed = false;
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: clientX - rect.left,
+          y: clientY - rect.top
+        };
+      }
+
+      function scratch(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 22, 0, Math.PI * 2);
+        ctx.fill();
+        checkReveal();
+      }
+
+      function checkReveal() {
+        if (revealed) return;
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let transparentPixels = 0;
+        for (let i = 3; i < imageData.length; i += 4) {
+          if (imageData[i] === 0) transparentPixels++;
+        }
+        const percent = (transparentPixels / (canvas.width * canvas.height)) * 100;
+        if (percent > 45) {
+          revealed = true;
+          canvas.style.transition = 'opacity 0.5s ease';
+          canvas.style.opacity = '0';
+          setTimeout(() => { canvas.style.display = 'none'; }, 500);
+          triggerConfetti(isFinale);
+        }
+      }
+
+      canvas.style.display = 'block';
+      canvas.style.opacity = '1';
+
+      canvas.onmousedown = (e) => { isDrawing = true; scratch(e); };
+      canvas.onmousemove = scratch;
+      window.onmouseup = () => { isDrawing = false; };
+
+      canvas.ontouchstart = (e) => { isDrawing = true; scratch(e); };
+      canvas.ontouchmove = scratch;
+      canvas.ontouchend = () => { isDrawing = false; };
+    }
+
+    function triggerConfetti(extraBig = false) {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: extraBig ? 140 : 70,
+          spread: extraBig ? 90 : 65,
+          origin: { y: 0.6 },
+          colors: ['#e5b963', '#f6d893', '#ffffff', '#2d7a56']
+        });
+      }
+    }
+
+    const snowCanvas = document.getElementById('snow-canvas');
+    const sCtx = snowCanvas.getContext('2d');
+    let flakes = [];
+
+    function resizeSnow() {
+      snowCanvas.width = window.innerWidth;
+      snowCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeSnow);
+    resizeSnow();
+
+    for (let i = 0; i < 45; i++) {
+      flakes.push({
+        x: Math.random() * snowCanvas.width,
+        y: Math.random() * snowCanvas.height,
+        r: Math.random() * 2.5 + 1,
+        d: Math.random() * 0.6 + 0.3
+      });
+    }
+
+    function animateSnow() {
+      sCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      sCtx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      sCtx.beginPath();
+      flakes.forEach(f => {
+        sCtx.moveTo(f.x, f.y);
+        sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        f.y += f.d;
+        f.x += Math.sin(f.y * 0.01) * 0.3;
+        if (f.y > snowCanvas.height) {
+          f.y = -5;
+          f.x = Math.random() * snowCanvas.width;
+        }
+      });
+      sCtx.fill();
+      requestAnimationFrame(animateSnow);
+    }
+
+    try {
+      renderGrid();
+    } catch (err) {
+      console.error('Fehler beim Rendern des Kalenders:', err);
+    }
+    animateSnow();
+  </script>
+</body>
+</html>
